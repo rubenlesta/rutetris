@@ -8,6 +8,7 @@ import {
   placePiece,
   type Board,
 } from "./board";
+import type { GameEvent, LinesClearedEvent } from "./events";
 import { createPiece, type Piece, type PieceId } from "./pieces";
 import { tryRotateWithWallKicks } from "./srs";
 
@@ -104,6 +105,7 @@ export class Game {
   private lockResets = 0;
   private gravityElapsedMs = 0;
   private gameOverReason: GameOverReason | null = null;
+  private events: GameEvent[] = [];
 
   constructor(random: RandomSource = Math.random) {
     this.bag = new SevenBag(random);
@@ -147,6 +149,7 @@ export class Game {
     this.lockResets = 0;
     this.gravityElapsedMs = 0;
     this.gameOverReason = null;
+    this.events = [];
     this.fillQueue();
     this.spawnNext();
   }
@@ -207,10 +210,24 @@ export class Game {
       distance += 1;
     }
 
+    const pieceAtSpawn = this.active;
     this.active = candidate;
     this.score += distance * 2;
+    if (distance > 0) {
+      this.emit({
+        type: "hardDrop",
+        piece: pieceAtSpawn,
+        distance,
+      });
+    }
     this.lockCurrentPiece();
     return distance;
+  }
+
+  consumeEvents(): readonly GameEvent[] {
+    const events = this.events;
+    this.events = [];
+    return Object.freeze(events);
   }
 
   hold(): boolean {
@@ -325,14 +342,17 @@ export class Game {
 
     this.board = placePiece(this.board, piece);
     this.active = null;
+    this.emit({ type: "pieceLocked", piece });
     if (isLockOut(piece)) {
       this.phase = "gameOver";
       this.gameOverReason = "lockOut";
       return;
     }
 
+    const levelBeforeClear = this.level;
     const cleared = clearLines(this.board);
     this.board = cleared.board;
+    const hadBackToBack = this.backToBack;
     const result = scoreClear(
       cleared.linesCleared,
       this.level,
@@ -343,7 +363,31 @@ export class Game {
     this.combo = result.combo;
     this.backToBack = result.backToBack;
     this.lines += cleared.linesCleared;
+    if (cleared.linesCleared > 0) {
+      this.emit({
+        type: "linesCleared",
+        rows: Object.freeze([...cleared.rows]),
+        visualRows: Object.freeze(
+          cleared.visualRows.map((row) =>
+            Object.freeze({ ...row, cells: Object.freeze([...row.cells]) }),
+          ),
+        ),
+        count: cleared.linesCleared as LinesClearedEvent["count"],
+        combo: result.combo,
+        backToBack: result.backToBack,
+        backToBackBonus: cleared.linesCleared === 4 && hadBackToBack,
+        level: levelBeforeClear,
+        points: result.points,
+      });
+    }
+    if (this.level > levelBeforeClear) {
+      this.emit({ type: "levelUp", level: this.level });
+    }
     this.holdUsed = false;
     this.spawnNext();
+  }
+
+  private emit(event: GameEvent): void {
+    this.events.push(Object.freeze(event));
   }
 }

@@ -104,6 +104,70 @@ describe("Game", () => {
     });
   });
 
+  it("emits immutable line-clear events with original rows, combo, and back-to-back data", () => {
+    const single = new Game(() => 0.42);
+    single.start();
+    const singleBoard = createBoard().map((row) => [...row]);
+    singleBoard[21] = singleBoard[21]!.map((_, x) =>
+      x >= 3 && x <= 6 ? null : "J",
+    );
+    expect(Reflect.set(single, "board", singleBoard)).toBe(true);
+    expect(Reflect.set(single, "active", { ...createPiece("I"), y: 20 })).toBe(
+      true,
+    );
+    single.hardDrop();
+
+    const singleEvent = single
+      .consumeEvents()
+      .find((event) => event.type === "linesCleared");
+    expect(singleEvent).toMatchObject({
+      type: "linesCleared",
+      rows: [21],
+      count: 1,
+      combo: 0,
+      backToBack: false,
+      backToBackBonus: false,
+      level: 1,
+      points: 100,
+    });
+    expect(
+      singleEvent?.type === "linesCleared" && singleEvent.visualRows[0]?.cells,
+    ).toHaveLength(10);
+
+    const tetris = new Game(() => 0.42);
+    tetris.start();
+    const tetrisBoard = createBoard().map((row) => [...row]);
+    for (let y = 18; y < 22; y += 1) {
+      tetrisBoard[y] = tetrisBoard[y]!.map((_, x) => (x === 5 ? null : "O"));
+    }
+    expect(Reflect.set(tetris, "board", tetrisBoard)).toBe(true);
+    expect(
+      Reflect.set(tetris, "active", {
+        ...createPiece("I"),
+        rotation: 1,
+        y: 18,
+      }),
+    ).toBe(true);
+    expect(Reflect.set(tetris, "combo", 1)).toBe(true);
+    expect(Reflect.set(tetris, "backToBack", true)).toBe(true);
+    expect(Reflect.set(tetris, "lines", 9)).toBe(true);
+    tetris.hardDrop();
+
+    const tetrisEvents = tetris.consumeEvents();
+    const tetrisEvent = tetrisEvents.find(
+      (event) => event.type === "linesCleared",
+    );
+    expect(tetrisEvent).toMatchObject({
+      rows: [18, 19, 20, 21],
+      count: 4,
+      combo: 2,
+      backToBack: true,
+      backToBackBonus: true,
+      points: 1300,
+    });
+    expect(tetrisEvents).toContainEqual({ type: "levelUp", level: 2 });
+  });
+
   it("ends the game when the next piece cannot spawn", () => {
     const game = new Game(() => 0.42);
     game.start();

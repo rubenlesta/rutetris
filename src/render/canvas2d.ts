@@ -7,6 +7,18 @@ import {
 } from "../core/board";
 import type { GameSnapshot } from "../core/game";
 import { getPieceCells, type Piece } from "../core/pieces";
+import { t } from "../i18n";
+import type {
+  FlashEffect,
+  FloatingTextEffect,
+  HardDropTrailEffect,
+  LockFlashEffect,
+  ParticleEffect,
+  RingEffect,
+  RowDissolveEffect,
+  VisualEffect,
+  WaveEffect,
+} from "./effects/model";
 import type { Renderer, RenderSettings } from "./renderer";
 
 export class Canvas2DRenderer implements Renderer {
@@ -41,9 +53,16 @@ export class Canvas2DRenderer implements Renderer {
     this.offsetY = (this.height - VISIBLE_ROWS * this.cellSize) / 2;
   }
 
-  render(state: GameSnapshot, settings: RenderSettings): void {
+  render(
+    state: GameSnapshot,
+    settings: RenderSettings,
+    effects: readonly VisualEffect[] = [],
+  ): void {
     const context = this.context;
     context.clearRect(0, 0, this.width, this.height);
+    context.save();
+    const shake = this.shakeOffset(effects);
+    context.translate(shake.x, shake.y);
     context.fillStyle = settings.backgroundColor;
     context.fillRect(0, 0, this.width, this.height);
     this.drawGrid(settings.gridColor);
@@ -60,6 +79,42 @@ export class Canvas2DRenderer implements Renderer {
       this.drawPiece(ghost, settings, 0.22);
       this.drawPiece(state.active, settings, 1);
     }
+
+    for (const effect of effects) {
+      switch (effect.type) {
+        case "rowDissolve":
+          this.drawRowDissolve(effect, settings);
+          break;
+        case "wave":
+          this.drawWave(effect, settings);
+          break;
+        case "ring":
+          this.drawRing(effect, settings);
+          break;
+        case "particle":
+          this.drawParticle(effect, settings);
+          break;
+        case "lockFlash":
+          this.drawLockFlash(effect, settings);
+          break;
+        case "hardDropTrail":
+          this.drawHardDropTrail(effect, settings);
+          break;
+        case "flash":
+        case "floatingText":
+        case "shake":
+          break;
+      }
+    }
+
+    for (const effect of effects) {
+      if (effect.type === "flash") this.drawFlash(effect, settings);
+    }
+    for (const effect of effects) {
+      if (effect.type === "floatingText")
+        this.drawFloatingText(effect, settings);
+    }
+    context.restore();
   }
 
   dispose(): void {
@@ -120,6 +175,189 @@ export class Canvas2DRenderer implements Renderer {
     this.context.strokeStyle = "rgba(255, 255, 255, 0.28)";
     this.context.lineWidth = Math.max(1, this.cellSize * 0.035);
     this.context.strokeRect(left, top, size, size);
+    this.context.globalAlpha = 1;
+  }
+
+  private shakeOffset(effects: readonly VisualEffect[]): {
+    x: number;
+    y: number;
+  } {
+    let x = 0;
+    let y = 0;
+    for (const effect of effects) {
+      if (effect.type !== "shake") continue;
+      const progress = Math.min(1, effect.elapsedMs / effect.durationMs);
+      const envelope = 1 - progress;
+      const phase = effect.elapsedMs * 0.075;
+      x += Math.sin(phase) * effect.amplitude * envelope;
+      y += Math.cos(phase * 1.3) * effect.amplitude * 0.55 * envelope;
+    }
+    return { x, y };
+  }
+
+  private drawRowDissolve(
+    effect: RowDissolveEffect,
+    settings: RenderSettings,
+  ): void {
+    const progress = Math.min(1, effect.elapsedMs / effect.durationMs);
+    const opacity = (1 - progress) * Math.min(1, 0.58 + effect.count * 0.1);
+    for (const row of effect.rows) {
+      const y = row.row - HIDDEN_ROWS;
+      if (y < 0 || y >= VISIBLE_ROWS) continue;
+      row.cells.forEach((id, x) => {
+        this.drawCell(x, y, settings.pieceColors[id], opacity);
+      });
+
+      if (!effect.smoothOnly) {
+        const sweepX = this.offsetX + progress * BOARD_WIDTH * this.cellSize;
+        this.context.globalAlpha = 1 - progress;
+        this.context.strokeStyle = settings.pieceColors[effect.pieceId];
+        this.context.lineWidth = Math.max(2, this.cellSize * 0.16);
+        this.context.beginPath();
+        this.context.moveTo(sweepX, this.offsetY + (y + 0.5) * this.cellSize);
+        this.context.lineTo(
+          sweepX + this.cellSize * 0.45,
+          this.offsetY + (y + 0.5) * this.cellSize,
+        );
+        this.context.stroke();
+        this.context.globalAlpha = 1;
+      }
+    }
+  }
+
+  private drawFlash(effect: FlashEffect, settings: RenderSettings): void {
+    const progress = Math.min(1, effect.elapsedMs / effect.durationMs);
+    this.context.globalAlpha = Math.sin(progress * Math.PI) * effect.strength;
+    this.context.fillStyle = settings.pieceColors[effect.pieceId];
+    this.context.fillRect(
+      this.offsetX,
+      this.offsetY,
+      BOARD_WIDTH * this.cellSize,
+      VISIBLE_ROWS * this.cellSize,
+    );
+    this.context.globalAlpha = 1;
+  }
+
+  private drawWave(effect: WaveEffect, settings: RenderSettings): void {
+    const progress = Math.min(1, effect.elapsedMs / effect.durationMs);
+    this.drawExpandingCircle(
+      effect.x,
+      effect.y,
+      progress * BOARD_WIDTH * 1.2,
+      settings.pieceColors[effect.pieceId],
+      1 - progress,
+    );
+  }
+
+  private drawRing(effect: RingEffect, settings: RenderSettings): void {
+    const elapsed = effect.elapsedMs - effect.delayMs;
+    if (elapsed < 0) return;
+    const progress = Math.min(1, elapsed / effect.durationMs);
+    this.drawExpandingCircle(
+      effect.x,
+      effect.y,
+      progress * BOARD_WIDTH * effect.radiusScale,
+      settings.pieceColors[effect.pieceId],
+      1 - progress,
+    );
+  }
+
+  private drawExpandingCircle(
+    x: number,
+    y: number,
+    radiusInCells: number,
+    color: string,
+    opacity: number,
+  ): void {
+    this.context.globalAlpha = opacity;
+    this.context.strokeStyle = color;
+    this.context.lineWidth = Math.max(1.5, this.cellSize * 0.07);
+    this.context.beginPath();
+    this.context.arc(
+      this.offsetX + x * this.cellSize,
+      this.offsetY + y * this.cellSize,
+      radiusInCells * this.cellSize,
+      0,
+      Math.PI * 2,
+    );
+    this.context.stroke();
+    this.context.globalAlpha = 1;
+  }
+
+  private drawParticle(effect: ParticleEffect, settings: RenderSettings): void {
+    const progress = Math.min(1, effect.elapsedMs / effect.durationMs);
+    this.context.globalAlpha = 1 - progress;
+    this.context.fillStyle = settings.pieceColors[effect.pieceId];
+    this.context.beginPath();
+    this.context.arc(
+      this.offsetX + effect.x * this.cellSize,
+      this.offsetY + effect.y * this.cellSize,
+      effect.size * this.cellSize,
+      0,
+      Math.PI * 2,
+    );
+    this.context.fill();
+    this.context.globalAlpha = 1;
+  }
+
+  private drawFloatingText(
+    effect: FloatingTextEffect,
+    settings: RenderSettings,
+  ): void {
+    const progress = Math.min(1, effect.elapsedMs / effect.durationMs);
+    const text = t(settings.locale, effect.key, effect.values);
+    this.context.globalAlpha = Math.min(1, (1 - progress) * 1.6);
+    this.context.fillStyle = settings.pieceColors[effect.pieceId];
+    this.context.font = `700 ${Math.max(11, this.cellSize * effect.scale)}px ui-sans-serif, system-ui, sans-serif`;
+    this.context.textAlign = "center";
+    this.context.textBaseline = "middle";
+    this.context.fillText(
+      text,
+      this.offsetX + effect.x * this.cellSize,
+      this.offsetY + (effect.y - progress * 1.5) * this.cellSize,
+      BOARD_WIDTH * this.cellSize,
+    );
+    this.context.globalAlpha = 1;
+  }
+
+  private drawLockFlash(
+    effect: LockFlashEffect,
+    settings: RenderSettings,
+  ): void {
+    const progress = Math.min(1, effect.elapsedMs / effect.durationMs);
+    const opacity = Math.sin(progress * Math.PI) * 0.8;
+    for (const cell of getPieceCells(effect.piece)) {
+      this.drawCell(
+        cell.x,
+        cell.y - HIDDEN_ROWS,
+        settings.pieceColors[effect.piece.id],
+        opacity,
+      );
+    }
+  }
+
+  private drawHardDropTrail(
+    effect: HardDropTrailEffect,
+    settings: RenderSettings,
+  ): void {
+    const progress = Math.min(1, effect.elapsedMs / effect.durationMs);
+    this.context.globalAlpha = 1 - progress;
+    this.context.strokeStyle = settings.pieceColors[effect.piece.id];
+    this.context.lineWidth = Math.max(1.5, this.cellSize * 0.07);
+    this.context.lineCap = "round";
+
+    for (const cell of getPieceCells(effect.piece)) {
+      const visibleY = cell.y - HIDDEN_ROWS;
+      if (visibleY + effect.distance < 0 || visibleY >= VISIBLE_ROWS) continue;
+      const x = this.offsetX + (cell.x + 0.5) * this.cellSize;
+      this.context.beginPath();
+      this.context.moveTo(x, this.offsetY + visibleY * this.cellSize);
+      this.context.lineTo(
+        x,
+        this.offsetY + (visibleY + effect.distance) * this.cellSize,
+      );
+      this.context.stroke();
+    }
     this.context.globalAlpha = 1;
   }
 }

@@ -1,3 +1,4 @@
+import type { ClearedRow } from "./events";
 import { getPieceCells, type Piece, type PieceId } from "./pieces";
 
 export const BOARD_WIDTH = 10;
@@ -10,6 +11,8 @@ export type Board = readonly (readonly (PieceId | null)[])[];
 export interface ClearedBoard {
   readonly board: Board;
   readonly linesCleared: number;
+  readonly rows: readonly number[];
+  readonly visualRows: readonly ClearedRow[];
 }
 
 export function createBoard(): Board {
@@ -38,13 +41,22 @@ export function placePiece(board: Board, piece: Piece): Board {
 }
 
 export function clearLines(board: Board): ClearedBoard {
+  const visualRows = board.flatMap((row, index) => {
+    const cells = row.filter((cell): cell is PieceId => cell !== null);
+    return cells.length === BOARD_WIDTH ? [{ row: index, cells }] : [];
+  });
   const remaining = board.filter((row) => row.some((cell) => cell === null));
-  const linesCleared = BOARD_HEIGHT - remaining.length;
+  const linesCleared = visualRows.length;
   const emptyRows = Array.from({ length: linesCleared }, () =>
     Array<PieceId | null>(BOARD_WIDTH).fill(null),
   );
 
-  return { board: [...emptyRows, ...remaining], linesCleared };
+  return {
+    board: [...emptyRows, ...remaining],
+    linesCleared,
+    rows: visualRows.map(({ row }) => row),
+    visualRows,
+  };
 }
 
 export function isLockOut(piece: Piece): boolean {

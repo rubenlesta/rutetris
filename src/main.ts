@@ -2,6 +2,7 @@ import "./styles.css";
 import { Game } from "./core/game";
 import { KeyboardInput } from "./input/keyboard";
 import { Canvas2DRenderer } from "./render/canvas2d";
+import { EffectModel, effectOptionsFor } from "./render/effects";
 import { DEFAULT_RENDER_SETTINGS } from "./render/renderer";
 import { GameUI } from "./ui/hud";
 
@@ -12,6 +13,8 @@ const game = new Game();
 const renderer = new Canvas2DRenderer(canvas);
 const input = new KeyboardInput(game);
 const ui = new GameUI(document);
+const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+const effects = new EffectModel(effectOptionsFor(motionPreference.matches));
 
 ui.startButton.addEventListener("click", () => game.start());
 ui.resumeButton.addEventListener("click", () => game.resume());
@@ -24,7 +27,11 @@ let highScore = 0;
 let animationFrameId = 0;
 
 const resize = (): void => renderer.resize();
+const updateMotionPreference = (event: MediaQueryListEvent): void => {
+  effects.setOptions(effectOptionsFor(event.matches));
+};
 window.addEventListener("resize", resize);
+motionPreference.addEventListener("change", updateMotionPreference);
 resize();
 
 function frame(timestampMs: number): void {
@@ -36,12 +43,14 @@ function frame(timestampMs: number): void {
   while (accumulatorMs >= FIXED_STEP_MS) {
     input.update(FIXED_STEP_MS);
     game.tick(FIXED_STEP_MS);
+    for (const event of game.consumeEvents()) effects.consume(event);
+    effects.update(FIXED_STEP_MS);
     accumulatorMs -= FIXED_STEP_MS;
   }
 
   const state = game.state;
   highScore = Math.max(highScore, state.score);
-  renderer.render(state, DEFAULT_RENDER_SETTINGS);
+  renderer.render(state, DEFAULT_RENDER_SETTINGS, effects.effects);
   ui.update(state, highScore);
   animationFrameId = window.requestAnimationFrame(frame);
 }
@@ -49,6 +58,7 @@ function frame(timestampMs: number): void {
 function dispose(): void {
   window.cancelAnimationFrame(animationFrameId);
   window.removeEventListener("resize", resize);
+  motionPreference.removeEventListener("change", updateMotionPreference);
   input.dispose();
   renderer.dispose();
 }

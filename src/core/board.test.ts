@@ -31,6 +31,8 @@ describe("board", () => {
 
     const cleared = clearLines(board);
     expect(cleared.linesCleared).toBe(2);
+    expect(cleared.rows).toEqual([20, 21]);
+    expect(cleared.visualRows[0]?.cells).toEqual(Array(BOARD_WIDTH).fill("I"));
     expect(cleared.board[21]?.[0]).toBe("L");
     expect(cleared.board[0]?.every((cell) => cell === null)).toBe(true);
   });

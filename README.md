@@ -3,6 +3,11 @@
 Tetris para navegador, construido con Vite y TypeScript. El modo 2D ya es jugable;
 el render 3D y los ajustes persistentes se incorporarán en hitos posteriores.
 
+Los despejes de líneas tienen efectos escalados de 1 a 4 filas (incluido TETRIS),
+con partículas, ondas y textos localizados que se mantienen dentro del tablero.
+El modelo respeta `prefers-reduced-motion`; la intensidad se configura por código
+hasta que el panel de ajustes llegue en el hito 3.
+
 ## Controles
 
 - `←` / `→`: mover; `↓`: caída suave; `Espacio`: caída rápida.
