@@ -63,6 +63,42 @@ describe("settings persistence", () => {
     expect(settings.pieceColors.O).toBe(defaults.pieceColors.O);
   });
 
+  it("defaults a missing or invalid camera without discarding other settings", () => {
+    const defaults = createDefaultSettings("en");
+    const previousVersion = parseSettings(
+      JSON.stringify({
+        version: 1,
+        settings: { style: "neon", locale: "es" },
+      }),
+      defaults,
+    );
+    const invalidCamera = parseSettings(
+      JSON.stringify({
+        version: 1,
+        settings: { ...defaults, camera: "orbit", style: "retro" },
+      }),
+      defaults,
+    );
+
+    expect(previousVersion).toMatchObject({
+      camera: "front",
+      style: "neon",
+      locale: "es",
+    });
+    expect(invalidCamera).toMatchObject({ camera: "front", style: "retro" });
+  });
+
+  it("round-trips the selected camera preset and 3D display mode", () => {
+    const storage = new MemoryStorage();
+    const store = new SettingsStore(storage);
+    store.save({ ...store.settings, mode: "3d", camera: "top" });
+
+    expect(new SettingsStore(storage).load()).toMatchObject({
+      mode: "3d",
+      camera: "top",
+    });
+  });
+
   it("round-trips saved settings", () => {
     const storage = new MemoryStorage();
     const first = new SettingsStore(storage);

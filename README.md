@@ -1,7 +1,7 @@
 # Rutetris
 
-Tetris para navegador, construido con Vite, TypeScript y Canvas 2D. La partida
-es jugable y el render 3D se incorporará en el hito 4.
+Tetris para navegador, construido con Vite, TypeScript, Canvas 2D y Three.js.
+La lógica de juego es compartida por los dos renderers.
 
 ## Funciones
 
@@ -12,8 +12,11 @@ es jugable y el render 3D se incorporará en el hito 4.
   reconfiguración de teclas.
 - Ajustes y récord persistentes en `localStorage`, con validación y fallback en
   memoria si el almacenamiento no está disponible.
+- Render 2D/3D intercambiable durante la partida. El modo 3D integra el tablero,
+  hold y cola en una escena WebGL con cámaras frontal, cenital e inclinada.
 - El panel de ajustes puede abrirse desde el menú o durante la partida; abrirlo
-  pausa el juego. La opción 3D aparece deshabilitada hasta el hito 4.
+  pausa el juego. El modo 3D se carga de forma diferida y vuelve a 2D si WebGL
+  no está disponible o pierde el contexto.
 
 ## Controles predeterminados
 

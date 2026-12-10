@@ -80,6 +80,19 @@ describe("EffectModel", () => {
     expect(
       textEffects.every((effect) => effect.y >= 0 && effect.y < VISIBLE_ROWS),
     ).toBe(true);
+
+    const textY = new Map(
+      textEffects.map((effect) =>
+        effect.type === "floatingText" ? [effect.key, effect.y] : ["", 0],
+      ),
+    );
+    expect(textY.get("effects.points")! - textY.get("effects.combo")!).toBe(
+      2.5,
+    );
+    expect(textY.get("effects.combo")! - textY.get("effects.backToBack")!).toBe(
+      2.5,
+    );
+    expect(textY.get("effects.tetris")! - textY.get("effects.points")!).toBe(3);
   });
 
   it("expires effects and recycles particle objects", () => {

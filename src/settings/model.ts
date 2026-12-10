@@ -7,11 +7,13 @@ import {
 import { STYLE_PRESETS, isVisualStyle, type VisualStyle } from "./styles";
 
 export type DisplayMode = "2d" | "3d";
+export type CameraPreset = "front" | "top" | "tilted";
 export type EffectIntensity = "off" | "reduced" | "full";
 export type PieceColors = Readonly<Record<PieceId, string>>;
 
 export interface Settings {
   readonly mode: DisplayMode;
+  readonly camera: CameraPreset;
   readonly style: VisualStyle;
   readonly pieceColors: PieceColors;
   readonly backgroundColor: string;
@@ -44,6 +46,7 @@ export function createDefaultSettings(
   const preset = STYLE_PRESETS.minimal;
   return {
     mode: "2d",
+    camera: "front",
     style: "minimal",
     pieceColors: { ...preset.pieceColors },
     backgroundColor: preset.backgroundColor,
@@ -111,7 +114,11 @@ export function parseSettings(
   const storedSound = isRecord(source.sound) ? source.sound : {};
 
   return {
-    mode: source.mode === "2d" ? "2d" : defaults.mode,
+    mode:
+      source.mode === "2d" || source.mode === "3d"
+        ? source.mode
+        : defaults.mode,
+    camera: isCameraPreset(source.camera) ? source.camera : defaults.camera,
     style,
     pieceColors,
     backgroundColor: isColor(source.backgroundColor)
@@ -284,6 +291,10 @@ function isColor(value: unknown): value is string {
 
 function isEffectIntensity(value: unknown): value is EffectIntensity {
   return value === "off" || value === "reduced" || value === "full";
+}
+
+function isCameraPreset(value: unknown): value is CameraPreset {
+  return value === "front" || value === "top" || value === "tilted";
 }
 
 function isInRange(

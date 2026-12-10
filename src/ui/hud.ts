@@ -5,6 +5,7 @@ import type { InputAction } from "../input/bindings";
 import { formatKeyCode } from "../input/key-format";
 import { t, type Locale, type MessageKey } from "../i18n";
 import type { Settings } from "../settings/model";
+import type { DisplayMode } from "../settings/model";
 
 function requiredElement<T extends HTMLElement>(
   document: Document,
@@ -30,6 +31,8 @@ export class GameUI {
   private readonly overlay: HTMLElement;
   private readonly overlayTitle: HTMLElement;
   private readonly overlayMessage: HTMLElement;
+  private readonly modeTag: HTMLElement;
+  private readonly rendererNotice: HTMLElement;
   private lastPhase: GamePhase | null = null;
   private lastLocale: Locale | null = null;
   private lastHeld: PieceId | null | undefined;
@@ -49,6 +52,8 @@ export class GameUI {
     this.overlay = requiredElement(document, "game-overlay");
     this.overlayTitle = requiredElement(document, "overlay-title");
     this.overlayMessage = requiredElement(document, "overlay-message");
+    this.modeTag = requiredElement(document, "mode-tag");
+    this.rendererNotice = requiredElement(document, "renderer-notice");
     this.startButton = requiredElement(document, "start-button");
     this.resumeButton = requiredElement(document, "resume-button");
   }
@@ -106,6 +111,23 @@ export class GameUI {
       const key = element.dataset.i18nAria as MessageKey;
       element.setAttribute("aria-label", t(locale, key));
     }
+    if (!this.rendererNotice.hidden) {
+      this.rendererNotice.textContent = t(locale, "renderer.fallback");
+    }
+  }
+
+  setRendererMode(mode: DisplayMode, locale: Locale): void {
+    this.modeTag.textContent = t(locale, `mode.${mode}`);
+  }
+
+  announceRendererFallback(locale: Locale): void {
+    this.rendererNotice.textContent = t(locale, "renderer.fallback");
+    this.rendererNotice.hidden = false;
+  }
+
+  clearRendererNotice(): void {
+    this.rendererNotice.hidden = true;
+    this.rendererNotice.textContent = "";
   }
 
   private updateOverlay(state: GameSnapshot, locale: Locale): void {

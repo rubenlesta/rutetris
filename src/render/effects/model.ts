@@ -221,7 +221,13 @@ export class EffectModel {
     const centerY =
       visibleRows.reduce((total, row) => total + row + 0.5, 0) /
       visibleRows.length;
-    const textCenterY = Math.max(3.5, Math.min(VISIBLE_ROWS - 3.5, centerY));
+    const textCenterY = Math.max(
+      event.count === 4 ? 5.5 : 3.5,
+      Math.min(
+        event.count === 4 ? VISIBLE_ROWS - 5.5 : VISIBLE_ROWS - 3.5,
+        centerY,
+      ),
+    );
     const reducedMotion = !this.isFullMotion();
 
     this.active.push({
@@ -248,7 +254,7 @@ export class EffectModel {
         "effects.combo",
         { combo: event.combo },
         BOARD_WIDTH / 2,
-        textCenterY - 1.15,
+        textCenterY - 2.5,
         0.42,
         firstCell,
         1050,
@@ -259,7 +265,7 @@ export class EffectModel {
         "effects.backToBack",
         {},
         BOARD_WIDTH / 2,
-        textCenterY - 2,
+        textCenterY - 5,
         0.36,
         firstCell,
         1050,
@@ -270,7 +276,7 @@ export class EffectModel {
         "effects.tetris",
         {},
         BOARD_WIDTH / 2,
-        textCenterY + 1.2,
+        textCenterY + 3,
         1.18,
         firstCell,
         1150,

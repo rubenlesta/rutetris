@@ -104,6 +104,10 @@ export class SettingsPanel {
       this.document,
       "effect-intensity",
     ).value = settings.effectIntensity;
+    requiredElement<HTMLElement>(this.document, "camera-control").hidden =
+      settings.mode !== "3d";
+    requiredElement<HTMLSelectElement>(this.document, "camera-preset").value =
+      settings.camera;
     requiredElement<HTMLInputElement>(this.document, "background-color").value =
       settings.backgroundColor;
     requiredElement<HTMLInputElement>(this.document, "sound-muted").checked =
@@ -199,7 +203,17 @@ export class SettingsPanel {
       "display-mode",
     ).addEventListener("change", (event) => {
       const mode = (event.currentTarget as HTMLSelectElement).value;
-      if (mode === "2d") this.update({ ...this.settings, mode });
+      if (mode === "2d" || mode === "3d")
+        this.update({ ...this.settings, mode });
+    });
+    requiredElement<HTMLSelectElement>(
+      this.document,
+      "camera-preset",
+    ).addEventListener("change", (event) => {
+      const camera = (event.currentTarget as HTMLSelectElement).value;
+      if (camera === "front" || camera === "top" || camera === "tilted") {
+        this.update({ ...this.settings, camera });
+      }
     });
     requiredElement<HTMLSelectElement>(
       this.document,

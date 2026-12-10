@@ -1,6 +1,7 @@
 import type { GameSnapshot } from "../core/game";
 import type { PieceId } from "../core/pieces";
 import type { Locale } from "../i18n";
+import type { CameraPreset, EffectIntensity } from "../settings/model";
 import type { VisualEffect } from "./effects/model";
 
 export interface RenderSettings {
@@ -8,6 +9,9 @@ export interface RenderSettings {
   readonly gridColor: string;
   readonly pieceColors: Readonly<Record<PieceId, string>>;
   readonly locale: Locale;
+  readonly camera: CameraPreset;
+  readonly effectIntensity: EffectIntensity;
+  readonly prefersReducedMotion: boolean;
 }
 
 export interface Renderer {
@@ -33,4 +37,7 @@ export const DEFAULT_RENDER_SETTINGS: RenderSettings = {
     L: "#ff9d59",
   },
   locale: "es",
+  camera: "front",
+  effectIntensity: "full",
+  prefersReducedMotion: false,
 };

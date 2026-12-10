@@ -4,11 +4,13 @@ import { Game } from "./core/game";
 import { KeyboardInput } from "./input/keyboard";
 import { Canvas2DRenderer } from "./render/canvas2d";
 import { EffectModel } from "./render/effects";
+import type { Renderer } from "./render/renderer";
 import { GameUI } from "./ui/hud";
 import {
   createBrowserStorage,
   createDefaultSettings,
   detectLocale,
+  type DisplayMode,
   HighScoreStore,
   SettingsStore,
   type Settings,
@@ -16,8 +18,15 @@ import {
 import { SettingsPanel } from "./settings/panel";
 import { STYLE_PRESETS } from "./settings/styles";
 
-const canvas = document.querySelector<HTMLCanvasElement>("#game-board");
-if (!canvas) throw new Error("Missing game board canvas");
+function requiredElement<T extends HTMLElement>(selector: string): T {
+  const element = document.querySelector<T>(selector);
+  if (!element) throw new Error(`Missing required element: ${selector}`);
+  return element;
+}
+
+const canvas = requiredElement<HTMLCanvasElement>("#game-board");
+const boardFrame = requiredElement<HTMLElement>("#board-frame");
+const gameLayout = requiredElement<HTMLElement>("#game-layout");
 
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 const browserLocale = detectLocale(navigator.language);
@@ -31,7 +40,11 @@ let settings = settingsStore.load();
 let highScore = highScoreStore.load();
 
 const game = new Game();
-const renderer = new Canvas2DRenderer(canvas);
+let renderer: Renderer = new Canvas2DRenderer(canvas);
+let activeMode: DisplayMode = "2d";
+let requestedMode: DisplayMode = "2d";
+let rendererSwitchId = 0;
+let disposed = false;
 const audio = new AudioManager();
 const effects = new EffectModel({
   intensity: settings.effectIntensity,
@@ -70,6 +83,9 @@ function createRendererSettings(current: Settings) {
     gridColor: preset.gridColor,
     pieceColors: current.pieceColors,
     locale: current.locale,
+    camera: current.camera,
+    effectIntensity: current.effectIntensity,
+    prefersReducedMotion: motionPreference.matches,
   } as const;
 }
 
@@ -103,7 +119,76 @@ function applySettings(next: Settings): void {
   rendererSettings = createRendererSettings(settings);
   applyTheme(settings);
   ui.applyTranslations(settings.locale);
+  ui.setRendererMode(activeMode, settings.locale);
   settingsPanel?.render(settings);
+  if (settings.mode !== requestedMode) requestRendererMode(settings.mode);
+}
+
+function setRenderedMode(mode: DisplayMode): void {
+  activeMode = mode;
+  gameLayout.dataset.renderer = mode;
+  boardFrame.dataset.renderer = mode;
+  ui.setRendererMode(mode, settings.locale);
+}
+
+function fallbackTo2D(error: unknown, fromActiveRenderer: boolean): void {
+  if (fromActiveRenderer && activeMode !== "3d") return;
+  console.error("3D renderer unavailable; switching back to 2D.", error);
+  rendererSwitchId += 1;
+  requestedMode = "2d";
+  const previous = renderer;
+  const fallback = fromActiveRenderer ? new Canvas2DRenderer(canvas) : renderer;
+  settings = settingsStore.save({ ...settings, mode: "2d" });
+  rendererSettings = createRendererSettings(settings);
+  renderer = fallback;
+  setRenderedMode("2d");
+  ui.announceRendererFallback(settings.locale);
+  settingsPanel?.render(settings);
+  renderer.resize();
+  if (fromActiveRenderer) previous.dispose();
+}
+
+function requestRendererMode(mode: DisplayMode): void {
+  requestedMode = mode;
+  const switchId = ++rendererSwitchId;
+  if (mode === activeMode || disposed) return;
+  if (mode === "2d") {
+    const previous = renderer;
+    renderer = new Canvas2DRenderer(canvas);
+    setRenderedMode("2d");
+    ui.clearRendererNotice();
+    renderer.resize();
+    previous.dispose();
+    return;
+  }
+
+  void (async () => {
+    let next: Renderer;
+    try {
+      const { ThreeDRenderer } = await import("./render/three3d");
+      if (disposed || switchId !== rendererSwitchId || settings.mode !== "3d")
+        return;
+      next = new ThreeDRenderer(boardFrame, (error) =>
+        fallbackTo2D(error, true),
+      );
+    } catch (error) {
+      if (!disposed && switchId === rendererSwitchId) {
+        fallbackTo2D(error, false);
+      }
+      return;
+    }
+
+    const previous = renderer;
+    renderer = next;
+    setRenderedMode("3d");
+    ui.clearRendererNotice();
+    previous.dispose();
+    try {
+      next.resize();
+    } catch (error) {
+      fallbackTo2D(error, true);
+    }
+  })();
 }
 
 function openSettings(): void {
@@ -123,6 +208,8 @@ ui.startButton.addEventListener("click", () => game.start());
 ui.resumeButton.addEventListener("click", () => game.resume());
 applyTheme(settings);
 ui.applyTranslations(settings.locale);
+ui.setRendererMode(activeMode, settings.locale);
+if (settings.mode === "3d") requestRendererMode("3d");
 
 const FIXED_STEP_MS = 1000 / 60;
 const MAX_FRAME_MS = 250;
@@ -132,6 +219,7 @@ const updateMotionPreference = (event: MediaQueryListEvent): void => {
     intensity: settings.effectIntensity,
     prefersReducedMotion: event.matches,
   });
+  rendererSettings = createRendererSettings(settings);
 };
 const activateAudio = (): void => {
   audio.resumeFromGesture();
@@ -176,6 +264,8 @@ function frame(timestampMs: number): void {
 }
 
 function dispose(): void {
+  disposed = true;
+  rendererSwitchId += 1;
   window.cancelAnimationFrame(animationFrameId);
   window.removeEventListener("resize", resize);
   motionPreference.removeEventListener("change", updateMotionPreference);
