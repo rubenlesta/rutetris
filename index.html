@@ -7,7 +7,105 @@
     <title>Rutetris</title>
   </head>
   <body>
-    <main id="app"></main>
+    <main class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div>
+            <h1>RUTETRIS</h1>
+            <p>Un clásico, en otra dimensión</p>
+          </div>
+        </div>
+        <span class="mode-tag">Modo 2D</span>
+      </header>
+
+      <section class="game-layout" aria-label="Partida de Rutetris">
+        <aside class="side-column" aria-label="Piezas">
+          <section class="card">
+            <h2>Reserva</h2>
+            <div id="hold-preview" class="hold-preview empty-preview"></div>
+          </section>
+          <section class="card">
+            <h2>Siguientes</h2>
+            <div class="next-list">
+              <div id="next-1" class="next-preview"></div>
+              <div id="next-2" class="next-preview"></div>
+              <div id="next-3" class="next-preview"></div>
+              <div id="next-4" class="next-preview"></div>
+              <div id="next-5" class="next-preview"></div>
+            </div>
+          </section>
+        </aside>
+
+        <section class="board-column" aria-label="Tablero">
+          <div class="board-frame">
+            <canvas
+              id="game-board"
+              aria-label="Tablero de Tetris"
+              role="img"
+            ></canvas>
+            <div id="game-overlay" class="overlay">
+              <div class="overlay-content">
+                <p class="overlay-kicker">Una partida, a tu ritmo</p>
+                <h2 id="overlay-title">Rutetris</h2>
+                <p id="overlay-message" class="overlay-message">
+                  Alinea los bloques y completa filas para puntuar.
+                </p>
+                <button id="start-button" class="primary-button" type="button">
+                  Empezar
+                </button>
+                <button
+                  id="resume-button"
+                  class="primary-button"
+                  type="button"
+                  hidden
+                >
+                  Continuar
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="side-column stats" aria-label="Estadísticas">
+          <section class="card">
+            <h2>Partida</h2>
+            <div class="stats">
+              <div>
+                <span class="stat-label">Puntuación</span>
+                <strong id="score" class="stat-value is-accent">0</strong>
+              </div>
+              <div>
+                <span class="stat-label">Récord</span>
+                <strong id="high-score" class="stat-value">0</strong>
+              </div>
+              <div>
+                <span class="stat-label">Nivel</span>
+                <strong id="level" class="stat-value">1</strong>
+              </div>
+              <div>
+                <span class="stat-label">Líneas</span>
+                <strong id="lines" class="stat-value">0</strong>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </section>
+
+      <section class="controls" aria-label="Controles">
+        <div class="control-hint"><kbd>←</kbd><kbd>→</kbd> mover</div>
+        <div class="control-hint"><kbd>↓</kbd> caída suave</div>
+        <div class="control-hint"><kbd>Espacio</kbd> caída rápida</div>
+        <div class="control-hint"><kbd>Z</kbd><kbd>X</kbd> rotar</div>
+        <div class="control-hint"><kbd>C</kbd> reserva</div>
+        <div class="control-hint"><kbd>P</kbd><kbd>Esc</kbd> pausa</div>
+      </section>
+      <p class="footer-note">
+        ← / → mover · ↓ bajar · espacio soltar · P pausar
+      </p>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

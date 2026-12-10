@@ -5,6 +5,7 @@ import {
   canPlace,
   clearLines,
   createBoard,
+  getGhostPiece,
   isLockOut,
   placePiece,
 } from "./board";
@@ -37,5 +38,15 @@ describe("board", () => {
   it("marks lock out only when every block is above visible rows", () => {
     expect(isLockOut({ ...createPiece("O"), y: 0 })).toBe(true);
     expect(isLockOut({ ...createPiece("T"), y: 1 })).toBe(false);
+  });
+
+  it("finds the ghost landing position without mutating the active piece or board", () => {
+    const board = createBoard();
+    const active = createPiece("T");
+    const before = board.map((row) => [...row]);
+
+    expect(getGhostPiece(board, active).y).toBe(20);
+    expect(active.y).toBe(0);
+    expect(board).toEqual(before);
   });
 });

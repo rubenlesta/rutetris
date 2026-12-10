@@ -3,6 +3,7 @@ import {
   canPlace,
   clearLines,
   createBoard,
+  getGhostPiece,
   isLockOut,
   placePiece,
   type Board,
@@ -278,11 +279,7 @@ export class Game {
 
   getGhost(): Piece | null {
     if (this.phase !== "playing" || !this.active) return null;
-    let ghost = this.active;
-    while (canPlace(this.board, { ...ghost, y: ghost.y + 1 })) {
-      ghost = { ...ghost, y: ghost.y + 1 };
-    }
-    return ghost;
+    return getGhostPiece(this.board, this.active);
   }
 
   private fillQueue(): void {

@@ -50,3 +50,11 @@ export function clearLines(board: Board): ClearedBoard {
 export function isLockOut(piece: Piece): boolean {
   return getPieceCells(piece).every(({ y }) => y < HIDDEN_ROWS);
 }
+
+export function getGhostPiece(board: Board, piece: Piece): Piece {
+  let ghost = piece;
+  while (canPlace(board, { ...ghost, y: ghost.y + 1 })) {
+    ghost = { ...ghost, y: ghost.y + 1 };
+  }
+  return ghost;
+}
