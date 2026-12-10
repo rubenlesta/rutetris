@@ -1,6 +1,10 @@
 import { getPieceCells } from "../core/pieces";
 import type { PieceId } from "../core/pieces";
 import type { GamePhase, GameSnapshot } from "../core/game";
+import type { InputAction } from "../input/bindings";
+import { formatKeyCode } from "../input/key-format";
+import { t, type Locale, type MessageKey } from "../i18n";
+import type { Settings } from "../settings/model";
 
 function requiredElement<T extends HTMLElement>(
   document: Document,
@@ -27,10 +31,13 @@ export class GameUI {
   private readonly overlayTitle: HTMLElement;
   private readonly overlayMessage: HTMLElement;
   private lastPhase: GamePhase | null = null;
+  private lastLocale: Locale | null = null;
   private lastHeld: PieceId | null | undefined;
   private lastNext: string | null = null;
+  private lastBindings = "";
+  private lastPalette = "";
 
-  constructor(document: Document = window.document) {
+  constructor(private readonly document: Document = window.document) {
     this.scoreElement = requiredElement(document, "score");
     this.levelElement = requiredElement(document, "level");
     this.linesElement = requiredElement(document, "lines");
@@ -46,30 +53,62 @@ export class GameUI {
     this.resumeButton = requiredElement(document, "resume-button");
   }
 
-  update(state: GameSnapshot, highScore: number): void {
-    this.scoreElement.textContent = state.score.toLocaleString("es-ES");
+  update(state: GameSnapshot, highScore: number, settings: Settings): void {
+    if (this.lastLocale !== settings.locale) {
+      this.lastLocale = settings.locale;
+      this.applyTranslations(settings.locale);
+      this.lastPhase = null;
+      this.lastBindings = "";
+      this.lastPalette = "";
+    }
+
+    const localeCode = settings.locale === "es" ? "es-ES" : "en-US";
+    this.scoreElement.textContent = state.score.toLocaleString(localeCode);
     this.levelElement.textContent = String(state.level);
     this.linesElement.textContent = String(state.lines);
-    this.highScoreElement.textContent = highScore.toLocaleString("es-ES");
+    this.highScoreElement.textContent = highScore.toLocaleString(localeCode);
 
-    if (this.lastHeld !== state.held) {
-      this.renderPreview(this.heldElement, state.held);
-      this.lastHeld = state.held;
-    }
-
-    const nextKey = state.next.join(",");
-    if (this.lastNext !== nextKey) {
+    const paletteKey = JSON.stringify(settings.pieceColors);
+    const previewsChanged =
+      this.lastHeld !== state.held ||
+      this.lastNext !== state.next.join(",") ||
+      this.lastPalette !== paletteKey;
+    if (previewsChanged) {
+      this.renderPreview(this.heldElement, state.held, settings);
       state.next.forEach((id, index) => {
         const element = this.nextElements[index];
-        if (element) this.renderPreview(element, id);
+        if (element) this.renderPreview(element, id, settings);
       });
-      this.lastNext = nextKey;
+      this.lastHeld = state.held;
+      this.lastNext = state.next.join(",");
+      this.lastPalette = paletteKey;
     }
 
-    this.updateOverlay(state);
+    const bindingsKey = JSON.stringify(settings.keyBindings);
+    if (this.lastBindings !== bindingsKey) {
+      this.renderControlBindings(settings);
+      this.lastBindings = bindingsKey;
+    }
+    this.updateOverlay(state, settings.locale);
   }
 
-  private updateOverlay(state: GameSnapshot): void {
+  applyTranslations(locale: Locale): void {
+    this.document.documentElement.lang = locale;
+    for (const element of this.document.querySelectorAll<HTMLElement>(
+      "[data-i18n]",
+    )) {
+      const key = element.dataset.i18n as MessageKey;
+      element.textContent = t(locale, key);
+    }
+    for (const element of this.document.querySelectorAll<HTMLElement>(
+      "[data-i18n-aria]",
+    )) {
+      const key = element.dataset.i18nAria as MessageKey;
+      element.setAttribute("aria-label", t(locale, key));
+    }
+  }
+
+  private updateOverlay(state: GameSnapshot, locale: Locale): void {
     if (this.lastPhase === state.phase) return;
     this.lastPhase = state.phase;
 
@@ -84,30 +123,51 @@ export class GameUI {
 
     switch (state.phase) {
       case "ready":
-        this.overlayTitle.textContent = "Rutetris";
-        this.overlayMessage.textContent =
-          "Alinea los bloques y completa filas para puntuar.";
-        this.startButton.textContent = "Empezar";
+        this.overlayTitle.textContent = t(locale, "overlay.readyTitle");
+        this.overlayMessage.textContent = t(locale, "overlay.readyMessage");
+        this.startButton.textContent = t(locale, "overlay.start");
         break;
       case "paused":
-        this.overlayTitle.textContent = "Pausa";
-        this.overlayMessage.textContent = "La partida está en pausa.";
+        this.overlayTitle.textContent = t(locale, "overlay.pausedTitle");
+        this.overlayMessage.textContent = t(locale, "overlay.pausedMessage");
+        this.resumeButton.textContent = t(locale, "overlay.resume");
         break;
       case "gameOver":
-        this.overlayTitle.textContent = "Fin de partida";
-        this.overlayMessage.textContent =
+        this.overlayTitle.textContent = t(locale, "overlay.gameOverTitle");
+        this.overlayMessage.textContent = t(
+          locale,
           state.gameOverReason === "lockOut"
-            ? "La pieza quedó bloqueada sobre el área visible."
-            : "No hay espacio para la siguiente pieza.";
-        this.startButton.textContent = "Volver a jugar";
+            ? "overlay.gameOverLockOut"
+            : "overlay.gameOverBlockOut",
+        );
+        this.startButton.textContent = t(locale, "overlay.restart");
         break;
     }
   }
 
-  private renderPreview(container: HTMLElement, id: PieceId | null): void {
+  private renderControlBindings(settings: Settings): void {
+    for (const element of this.document.querySelectorAll<HTMLElement>(
+      "[data-binding-action]",
+    )) {
+      const action = element.dataset.bindingAction as InputAction;
+      const code = settings.keyBindings[action]?.[0];
+      element.textContent = code ? formatKeyCode(code, settings.locale) : "";
+    }
+  }
+
+  private renderPreview(
+    container: HTMLElement,
+    id: PieceId | null,
+    settings: Settings,
+  ): void {
     container.replaceChildren();
     container.classList.toggle("empty-preview", id === null);
-    container.setAttribute("aria-label", id ? `Pieza ${id}` : "Vacío");
+    container.setAttribute(
+      "aria-label",
+      id
+        ? t(settings.locale, "preview.piece", { id })
+        : t(settings.locale, "preview.empty"),
+    );
     if (!id) {
       container.textContent = "—";
       return;
@@ -119,6 +179,7 @@ export class GameUI {
     for (const cell of cells) {
       const block = container.ownerDocument.createElement("span");
       block.className = `preview-block piece-${id}`;
+      block.style.setProperty("--piece-color", settings.pieceColors[id]);
       block.style.gridColumnStart = String(cell.x - minX + 1);
       block.style.gridRowStart = String(cell.y - minY + 1);
       container.append(block);

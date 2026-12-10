@@ -1,16 +1,12 @@
 import type { Game } from "../core/game";
+import {
+  DEFAULT_KEY_BINDINGS,
+  type InputAction,
+  type KeyBindings,
+} from "./bindings";
 
-export type InputAction =
-  | "left"
-  | "right"
-  | "softDrop"
-  | "hardDrop"
-  | "rotateCounterclockwise"
-  | "rotateClockwise"
-  | "hold"
-  | "pause";
-
-export type KeyBindings = Readonly<Record<InputAction, readonly string[]>>;
+export { DEFAULT_KEY_BINDINGS } from "./bindings";
+export type { InputAction, KeyBindings } from "./bindings";
 
 export interface KeyboardSettings {
   readonly dasMs: number;
@@ -23,17 +19,6 @@ interface RepeatState {
   nextRepeatMs: number;
 }
 
-export const DEFAULT_KEY_BINDINGS: KeyBindings = {
-  left: ["ArrowLeft"],
-  right: ["ArrowRight"],
-  softDrop: ["ArrowDown"],
-  hardDrop: ["Space"],
-  rotateCounterclockwise: ["KeyZ"],
-  rotateClockwise: ["KeyX", "ArrowUp"],
-  hold: ["KeyC", "ShiftLeft", "ShiftRight"],
-  pause: ["KeyP", "Escape"],
-};
-
 const REPEATABLE_ACTIONS: ReadonlySet<InputAction> = new Set([
   "left",
   "right",
@@ -43,10 +28,11 @@ const REPEATABLE_ACTIONS: ReadonlySet<InputAction> = new Set([
 export class KeyboardInput {
   private readonly pressed = new Set<string>();
   private readonly repeatStates = new Map<string, RepeatState>();
-  private readonly bindings: KeyBindings;
+  private bindings: KeyBindings;
   private readonly target: Window | null;
-  private readonly dasMs: number;
-  private readonly arrMs: number;
+  private dasMs: number;
+  private arrMs: number;
+  private enabled = true;
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (this.keyDown(event.code)) event.preventDefault();
@@ -60,6 +46,7 @@ export class KeyboardInput {
     private readonly game: Game,
     settings: Partial<KeyboardSettings> = {},
     target: Window | null = typeof window === "undefined" ? null : window,
+    private readonly onAction?: (action: InputAction) => void,
   ) {
     this.bindings = settings.bindings ?? DEFAULT_KEY_BINDINGS;
     this.dasMs = this.validateInterval(settings.dasMs ?? 150, "DAS");
@@ -71,6 +58,7 @@ export class KeyboardInput {
   }
 
   keyDown(code: string): boolean {
+    if (!this.enabled) return false;
     const action = this.actionFor(code);
     if (!action) return false;
     if (this.pressed.has(code)) return true;
@@ -89,6 +77,18 @@ export class KeyboardInput {
   keyUp(code: string): void {
     this.pressed.delete(code);
     this.repeatStates.delete(code);
+  }
+
+  updateSettings(settings: KeyboardSettings): void {
+    this.bindings = settings.bindings;
+    this.dasMs = this.validateInterval(settings.dasMs, "DAS");
+    this.arrMs = this.validateInterval(settings.arrMs, "ARR");
+    this.clear();
+  }
+
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (!enabled) this.clear();
   }
 
   update(deltaMs: number): void {
@@ -129,10 +129,10 @@ export class KeyboardInput {
   private perform(action: InputAction): void {
     switch (action) {
       case "left":
-        this.game.move(-1);
+        if (this.game.move(-1)) this.onAction?.(action);
         break;
       case "right":
-        this.game.move(1);
+        if (this.game.move(1)) this.onAction?.(action);
         break;
       case "softDrop":
         this.game.softDrop();
@@ -141,10 +141,10 @@ export class KeyboardInput {
         this.game.hardDrop();
         break;
       case "rotateCounterclockwise":
-        this.game.rotate(-1);
+        if (this.game.rotate(-1)) this.onAction?.(action);
         break;
       case "rotateClockwise":
-        this.game.rotate(1);
+        if (this.game.rotate(1)) this.onAction?.(action);
         break;
       case "hold":
         this.game.hold();

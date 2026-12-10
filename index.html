@@ -15,20 +15,28 @@
           </div>
           <div>
             <h1>RUTETRIS</h1>
-            <p>Un clásico, en otra dimensión</p>
+            <p data-i18n="app.tagline"></p>
           </div>
         </div>
-        <span class="mode-tag">Modo 2D</span>
+        <div class="topbar-actions">
+          <span id="mode-tag" class="mode-tag" data-i18n="mode.2d"></span>
+          <button
+            id="settings-open"
+            class="secondary-button"
+            type="button"
+            data-i18n="settings.open"
+          ></button>
+        </div>
       </header>
 
-      <section class="game-layout" aria-label="Partida de Rutetris">
-        <aside class="side-column" aria-label="Piezas">
+      <section class="game-layout" data-i18n-aria="layout.game">
+        <aside class="side-column" data-i18n-aria="layout.pieces">
           <section class="card">
-            <h2>Reserva</h2>
+            <h2 data-i18n="preview.hold"></h2>
             <div id="hold-preview" class="hold-preview empty-preview"></div>
           </section>
           <section class="card">
-            <h2>Siguientes</h2>
+            <h2 data-i18n="preview.next"></h2>
             <div class="next-list">
               <div id="next-1" class="next-preview"></div>
               <div id="next-2" class="next-preview"></div>
@@ -39,54 +47,58 @@
           </section>
         </aside>
 
-        <section class="board-column" aria-label="Tablero">
+        <section class="board-column" data-i18n-aria="layout.board">
           <div class="board-frame">
             <canvas
               id="game-board"
-              aria-label="Tablero de Tetris"
+              data-i18n-aria="layout.board"
               role="img"
             ></canvas>
             <div id="game-overlay" class="overlay">
               <div class="overlay-content">
-                <p class="overlay-kicker">Una partida, a tu ritmo</p>
+                <p class="overlay-kicker" data-i18n="overlay.kicker"></p>
                 <h2 id="overlay-title">Rutetris</h2>
-                <p id="overlay-message" class="overlay-message">
-                  Alinea los bloques y completa filas para puntuar.
-                </p>
-                <button id="start-button" class="primary-button" type="button">
-                  Empezar
-                </button>
+                <p id="overlay-message" class="overlay-message"></p>
+                <button
+                  id="start-button"
+                  class="primary-button"
+                  type="button"
+                ></button>
                 <button
                   id="resume-button"
                   class="primary-button"
                   type="button"
                   hidden
-                >
-                  Continuar
-                </button>
+                ></button>
+                <button
+                  id="overlay-settings"
+                  class="secondary-button"
+                  type="button"
+                  data-i18n="settings.open"
+                ></button>
               </div>
             </div>
           </div>
         </section>
 
-        <aside class="side-column stats" aria-label="Estadísticas">
+        <aside class="side-column stats" data-i18n-aria="layout.stats">
           <section class="card">
-            <h2>Partida</h2>
+            <h2 data-i18n="hud.game"></h2>
             <div class="stats">
               <div>
-                <span class="stat-label">Puntuación</span>
+                <span class="stat-label" data-i18n="hud.score"></span>
                 <strong id="score" class="stat-value is-accent">0</strong>
               </div>
               <div>
-                <span class="stat-label">Récord</span>
+                <span class="stat-label" data-i18n="hud.record"></span>
                 <strong id="high-score" class="stat-value">0</strong>
               </div>
               <div>
-                <span class="stat-label">Nivel</span>
+                <span class="stat-label" data-i18n="hud.level"></span>
                 <strong id="level" class="stat-value">1</strong>
               </div>
               <div>
-                <span class="stat-label">Líneas</span>
+                <span class="stat-label" data-i18n="hud.lines"></span>
                 <strong id="lines" class="stat-value">0</strong>
               </div>
             </div>
@@ -94,18 +106,215 @@
         </aside>
       </section>
 
-      <section class="controls" aria-label="Controles">
-        <div class="control-hint"><kbd>←</kbd><kbd>→</kbd> mover</div>
-        <div class="control-hint"><kbd>↓</kbd> caída suave</div>
-        <div class="control-hint"><kbd>Espacio</kbd> caída rápida</div>
-        <div class="control-hint"><kbd>Z</kbd><kbd>X</kbd> rotar</div>
-        <div class="control-hint"><kbd>C</kbd> reserva</div>
-        <div class="control-hint"><kbd>P</kbd><kbd>Esc</kbd> pausa</div>
+      <section class="controls" data-i18n-aria="layout.controls">
+        <div class="control-hint">
+          <kbd data-binding-action="left"></kbd>
+          <kbd data-binding-action="right"></kbd>
+          <span data-i18n="controls.move"></span>
+        </div>
+        <div class="control-hint">
+          <kbd data-binding-action="softDrop"></kbd>
+          <span data-i18n="controls.softDrop"></span>
+        </div>
+        <div class="control-hint">
+          <kbd data-binding-action="hardDrop"></kbd>
+          <span data-i18n="controls.hardDrop"></span>
+        </div>
+        <div class="control-hint">
+          <kbd data-binding-action="rotateCounterclockwise"></kbd>
+          <kbd data-binding-action="rotateClockwise"></kbd>
+          <span data-i18n="controls.rotate"></span>
+        </div>
+        <div class="control-hint">
+          <kbd data-binding-action="hold"></kbd>
+          <span data-i18n="controls.hold"></span>
+        </div>
+        <div class="control-hint">
+          <kbd data-binding-action="pause"></kbd>
+          <span data-i18n="controls.pause"></span>
+        </div>
       </section>
-      <p class="footer-note">
-        ← / → mover · ↓ bajar · espacio soltar · P pausar
-      </p>
+      <p class="footer-note" data-i18n="controls.footer"></p>
     </main>
+
+    <dialog
+      id="settings-dialog"
+      class="settings-dialog"
+      aria-labelledby="settings-title"
+      aria-describedby="settings-description"
+    >
+      <div class="settings-panel">
+        <header class="settings-header">
+          <div>
+            <h2 id="settings-title" data-i18n="settings.title"></h2>
+            <p id="settings-description" data-i18n="settings.description"></p>
+          </div>
+          <button
+            id="settings-close"
+            class="icon-button"
+            type="button"
+            data-i18n-aria="settings.close"
+          >
+            ×
+          </button>
+        </header>
+        <div class="settings-content">
+          <section class="settings-section">
+            <h3 data-i18n="settings.mode"></h3>
+            <div class="settings-grid">
+              <label class="setting-field" for="display-mode">
+                <span data-i18n="settings.mode"></span>
+                <select id="display-mode">
+                  <option value="2d" data-i18n="settings.mode2d"></option>
+                  <option
+                    value="3d"
+                    data-i18n="settings.mode3dSoon"
+                    disabled
+                  ></option>
+                </select>
+              </label>
+              <label class="setting-field" for="visual-style">
+                <span data-i18n="settings.style"></span>
+                <select id="visual-style">
+                  <option
+                    value="minimal"
+                    data-i18n="settings.styleMinimal"
+                  ></option>
+                  <option
+                    value="retro"
+                    data-i18n="settings.styleRetro"
+                  ></option>
+                  <option value="neon" data-i18n="settings.styleNeon"></option>
+                </select>
+              </label>
+              <label class="setting-field" for="locale">
+                <span data-i18n="settings.language"></span>
+                <select id="locale">
+                  <option value="es" data-i18n="settings.languageEs"></option>
+                  <option value="en" data-i18n="settings.languageEn"></option>
+                </select>
+              </label>
+              <label class="setting-field" for="effect-intensity">
+                <span data-i18n="settings.effects"></span>
+                <select id="effect-intensity">
+                  <option value="off" data-i18n="settings.effectsOff"></option>
+                  <option
+                    value="reduced"
+                    data-i18n="settings.effectsReduced"
+                  ></option>
+                  <option
+                    value="full"
+                    data-i18n="settings.effectsFull"
+                  ></option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <section class="settings-section">
+            <h3 data-i18n="settings.colors"></h3>
+            <div id="piece-color-controls" class="color-grid"></div>
+            <label class="color-picker setting-field" for="background-color">
+              <span data-i18n="settings.background"></span>
+              <input id="background-color" type="color" />
+            </label>
+            <button
+              id="reset-colors"
+              class="secondary-button"
+              type="button"
+              data-i18n="settings.resetColors"
+            ></button>
+          </section>
+
+          <section class="settings-section">
+            <h3 data-i18n="settings.sound"></h3>
+            <label class="setting-check" for="sound-muted">
+              <input id="sound-muted" type="checkbox" />
+              <span data-i18n="settings.mute"></span>
+            </label>
+            <label class="setting-field" for="sound-volume">
+              <span data-i18n="settings.volume"></span>
+              <input
+                id="sound-volume"
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+              />
+              <output
+                id="sound-volume-value"
+                for="sound-volume"
+                aria-live="polite"
+              ></output>
+            </label>
+          </section>
+
+          <section class="settings-section">
+            <h3 data-i18n="settings.movement"></h3>
+            <label class="setting-field" for="das-range">
+              <span data-i18n="settings.das"></span>
+              <input id="das-range" type="range" min="80" max="300" step="10" />
+              <output
+                id="das-value"
+                for="das-range"
+                aria-live="polite"
+              ></output>
+            </label>
+            <label class="setting-field" for="arr-range">
+              <span data-i18n="settings.arr"></span>
+              <input id="arr-range" type="range" min="10" max="100" step="5" />
+              <output
+                id="arr-value"
+                for="arr-range"
+                aria-live="polite"
+              ></output>
+            </label>
+          </section>
+
+          <section class="settings-section">
+            <h3 data-i18n="settings.keys"></h3>
+            <div id="key-bindings" class="key-bindings"></div>
+            <div
+              id="key-status"
+              class="key-status"
+              role="status"
+              aria-live="polite"
+              hidden
+            ></div>
+            <div
+              id="key-conflict"
+              class="key-conflict"
+              role="group"
+              aria-labelledby="key-conflict-message"
+              hidden
+            >
+              <p id="key-conflict-message"></p>
+              <div class="key-conflict-actions">
+                <button
+                  id="swap-keys"
+                  class="secondary-button"
+                  type="button"
+                  data-i18n="settings.swapKeys"
+                ></button>
+                <button
+                  id="cancel-key-conflict"
+                  class="secondary-button"
+                  type="button"
+                  data-i18n="settings.cancel"
+                ></button>
+              </div>
+            </div>
+            <button
+              id="reset-keys"
+              class="secondary-button"
+              type="button"
+              data-i18n="settings.resetKeys"
+            ></button>
+          </section>
+        </div>
+      </div>
+    </dialog>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
