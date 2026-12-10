@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "vitest run",
+    "test": "vitest run --reporter=verbose",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
@@ -19,5 +19,8 @@
     "typescript-eslint": "^8.75.0",
     "vite": "^7.2.2",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

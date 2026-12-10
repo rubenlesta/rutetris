@@ -7,6 +7,8 @@ import {
   levelForLines,
   scoreClear,
 } from "./game";
+import { createBoard } from "./board";
+import { createPiece } from "./pieces";
 
 describe("Game", () => {
   it("keeps a five-piece queue and supports one hold per lock", () => {
@@ -61,6 +63,10 @@ describe("Game", () => {
     while (game.softDrop()) {
       drops += 1;
     }
+    game.tick(400);
+    const firstResetMove = game.move(-1) || game.move(1);
+    expect(firstResetMove).toBe(true);
+    expect(game.state.lockElapsedMs).toBe(0);
     let direction: -1 | 1 = -1;
     while (game.state.lockResets < MAX_LOCK_RESETS) {
       if (game.move(direction)) {
@@ -69,7 +75,12 @@ describe("Game", () => {
       direction = direction === -1 ? 1 : -1;
     }
     expect(game.state.lockResets).toBe(MAX_LOCK_RESETS);
-    game.tick(LOCK_DELAY_MS - 1);
+    game.tick(400);
+    const movedAtResetLimit =
+      game.move(direction) || game.move(direction === -1 ? 1 : -1);
+    expect(movedAtResetLimit).toBe(true);
+    expect(game.state.lockElapsedMs).toBe(400);
+    game.tick(LOCK_DELAY_MS - 401);
     expect(game.state.active).not.toBeNull();
     game.tick(1);
     expect(game.state.lockResets).toBe(0);
@@ -78,12 +89,14 @@ describe("Game", () => {
   it("scores combos and back-to-back tetrises", () => {
     expect(scoreClear(1, 2, -1, false).points).toBe(200);
     expect(scoreClear(2, 1, 0, false).points).toBe(350);
+    expect(scoreClear(1, 2, 0, false).points).toBe(300);
     expect(scoreClear(4, 1, -1, false)).toEqual({
       points: 800,
       combo: 0,
       backToBack: true,
     });
     expect(scoreClear(4, 1, 0, true).points).toBe(1250);
+    expect(scoreClear(1, 1, 0, true).backToBack).toBe(false);
     expect(scoreClear(0, 1, 2, true)).toEqual({
       points: 0,
       combo: -1,
@@ -103,6 +116,22 @@ describe("Game", () => {
     }
     expect(game.state.phase).toBe("gameOver");
     expect(game.state.gameOverReason).toBe("blockOut");
+  });
+
+  it("reports lock out when a grounded piece is wholly above the visible field", () => {
+    const game = new Game(() => 0.42);
+    game.start();
+    const board = createBoard().map((row) => [...row]);
+    board[2]![3] = "I";
+    board[2]![4] = "I";
+    board[2]![5] = "I";
+
+    // Seed this rare top-out layout directly to keep the test deterministic.
+    expect(Reflect.set(game, "board", board)).toBe(true);
+    expect(Reflect.set(game, "active", createPiece("T"))).toBe(true);
+    expect(game.hardDrop()).toBe(0);
+    expect(game.state.phase).toBe("gameOver");
+    expect(game.state.gameOverReason).toBe("lockOut");
   });
 
   it("does not advance while paused and returns an immutable snapshot", () => {

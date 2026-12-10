@@ -1,3 +1,5 @@
+import { canPlace, type Board } from "./board";
+import { rotatePiece, type Piece } from "./pieces";
 import type { PieceId, Rotation } from "./pieces";
 
 export interface Kick {
@@ -133,4 +135,24 @@ export function getWallKickTests(
   const transition = `${from}>${to}` as Transition;
   if (pieceId === "O") return [{ x: 0, y: 0 }];
   return (pieceId === "I" ? I_KICKS : JLSTZ_KICKS)[transition] ?? [];
+}
+
+export function tryRotateWithWallKicks(
+  board: Board,
+  piece: Piece,
+  direction: -1 | 1,
+): Piece | null {
+  const rotated = rotatePiece(piece, direction);
+  const kicks = getWallKickTests(piece.id, piece.rotation, rotated.rotation);
+
+  for (const kick of kicks) {
+    const candidate = {
+      ...rotated,
+      x: rotated.x + kick.x,
+      y: rotated.y - kick.y,
+    };
+    if (canPlace(board, candidate)) return candidate;
+  }
+
+  return null;
 }

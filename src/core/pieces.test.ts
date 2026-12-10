@@ -5,7 +5,8 @@ import {
   rotatePiece,
   type PieceId,
 } from "./pieces";
-import { getWallKickTests } from "./srs";
+import { createBoard } from "./board";
+import { getWallKickTests, tryRotateWithWallKicks } from "./srs";
 
 describe("pieces", () => {
   it("defines four cells per tetromino and rotates clockwise and back", () => {
@@ -187,5 +188,22 @@ describe("SRS wall kick tables", () => {
     expect(getWallKickTests("I", from, to)).toEqual(
       i.map(([x, y]) => ({ x, y })),
     );
+  });
+
+  it("falls through a blocked first kick and rejects a rotation when all kicks fail", () => {
+    const board = createBoard().map((row) => [...row]);
+    board[0]![5] = "I";
+    expect(tryRotateWithWallKicks(board, createPiece("T"), 1)).toMatchObject({
+      rotation: 1,
+      x: 2,
+      y: 0,
+    });
+
+    const blockedBoard = createBoard().map((row) =>
+      row.map(() => "I" as const),
+    );
+    expect(
+      tryRotateWithWallKicks(blockedBoard, createPiece("T"), 1),
+    ).toBeNull();
   });
 });

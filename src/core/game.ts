@@ -7,8 +7,8 @@ import {
   placePiece,
   type Board,
 } from "./board";
-import { createPiece, rotatePiece, type Piece, type PieceId } from "./pieces";
-import { getWallKickTests } from "./srs";
+import { createPiece, type Piece, type PieceId } from "./pieces";
+import { tryRotateWithWallKicks } from "./srs";
 
 export const LOCK_DELAY_MS = 500;
 export const MAX_LOCK_RESETS = 15;
@@ -171,27 +171,15 @@ export class Game {
   rotate(direction: -1 | 1): boolean {
     if (this.phase !== "playing" || !this.active) return false;
     const wasGrounded = !this.canMoveDown(this.active);
-    const rotated = rotatePiece(this.active, direction);
-    const kicks = getWallKickTests(
-      this.active.id,
-      this.active.rotation,
-      rotated.rotation,
+    const candidate = tryRotateWithWallKicks(
+      this.board,
+      this.active,
+      direction,
     );
-
-    for (const kick of kicks) {
-      const candidate = {
-        ...rotated,
-        x: rotated.x + kick.x,
-        y: rotated.y - kick.y,
-      };
-      if (canPlace(this.board, candidate)) {
-        this.active = candidate;
-        this.resetLockDelayIfEligible(wasGrounded);
-        return true;
-      }
-    }
-
-    return false;
+    if (!candidate) return false;
+    this.active = candidate;
+    this.resetLockDelayIfEligible(wasGrounded);
+    return true;
   }
 
   softDrop(): boolean {
